@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { list } from '@vercel/blob'
 import { randomUUID } from 'crypto'
 import { sql } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
@@ -27,6 +26,12 @@ function isTrustedBlobUrl(url: string): boolean {
   }
 }
 
+// Copying is serial (fetch + upload per photo), so cap each call to a batch
+// that comfortably fits the function's time limit; call repeatedly until
+// `remaining` reaches 0.
+export const maxDuration = 60
+const DEFAULT_BATCH = 20
+
 // One-off migration of existing photos from Vercel Blob to Tigris. Does not
 // delete the original blobs — only repoints photos.blob_url once each file
 // is confirmed copied. Remove this route once the migration is verified.
@@ -34,17 +39,20 @@ export async function POST(req: NextRequest) {
   const authError = await requireAuth(req)
   if (authError) return authError
 
-  const { dryRun = true } = await req.json().catch(() => ({ dryRun: true }))
+  const body = await req.json().catch(() => ({}))
+  const dryRun = body.dryRun !== false
+  const batchSize = Math.min(Math.max(Number(body.limit) || DEFAULT_BATCH, 1), 50)
 
+  // No Blob list() call: it counts as an "advanced operation" against the
+  // Blob quota and isn't needed — the DB already knows which photos still
+  // point at Blob.
   const tigrisPublicUrl = process.env.TIGRIS_PUBLIC_URL!
-  const { blobs } = await list({ token: process.env.BLOB_READ_WRITE_TOKEN })
-  const rows = await sql`SELECT id, blob_url FROM photos`
+  const rows = await sql`SELECT id, blob_url FROM photos ORDER BY id`
   const toMigrate = rows.filter((r) => !String(r.blob_url).startsWith(tigrisPublicUrl))
 
   if (dryRun) {
     return NextResponse.json({
       dryRun: true,
-      blobObjectCount: blobs.length,
       photosTotal: rows.length,
       photosToMigrate: toMigrate.length,
       sample: toMigrate.slice(0, 5).map((r) => ({ id: r.id, blob_url: r.blob_url })),
@@ -52,7 +60,7 @@ export async function POST(req: NextRequest) {
   }
 
   const results: { id: number; ok: boolean; error?: string }[] = []
-  for (const row of toMigrate) {
+  for (const row of toMigrate.slice(0, batchSize)) {
     const id = row.id as number
     try {
       const sourceUrl = row.blob_url as string
@@ -78,5 +86,6 @@ export async function POST(req: NextRequest) {
     dryRun: false,
     migrated: results.filter((r) => r.ok).length,
     failed: results.filter((r) => !r.ok),
+    remaining: toMigrate.length - results.filter((r) => r.ok).length,
   })
 }
