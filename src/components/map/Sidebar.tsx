@@ -6,6 +6,7 @@ import { X, MapPin, Camera } from 'lucide-react'
 import { clusterPhotos, type PhotoCluster } from '@/lib/geo'
 import type { CheckIn, Photo } from '@/lib/db'
 import { Guestbook } from './Guestbook'
+import { groupIntoLegs, countryFlag, formatDay, formatDateRange, tripDay } from '@/lib/trip'
 
 interface Props {
   open: boolean
@@ -16,17 +17,10 @@ interface Props {
   onSelectCluster: (cluster: PhotoCluster) => void
 }
 
-function timeAgo(dateStr: string) {
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const mins = Math.floor(diff / 60000)
-  if (mins < 60) return `${mins}m ago`
-  const hrs = Math.floor(mins / 60)
-  if (hrs < 24) return `${hrs}h ago`
-  return `${Math.floor(hrs / 24)}d ago`
-}
-
 export function Sidebar({ open, onClose, checkIns, photos, onFlyTo, onSelectCluster }: Props) {
   const clusters = useMemo(() => clusterPhotos(photos), [photos])
+  const legs = useMemo(() => groupIntoLegs(checkIns), [checkIns])
+  const startDate = checkIns[0]?.created_at
 
   return (
     <>
@@ -47,7 +41,7 @@ export function Sidebar({ open, onClose, checkIns, photos, onFlyTo, onSelectClus
         <div className="flex h-full flex-col">
           {/* Header */}
           <div className="flex flex-shrink-0 items-center justify-between border-b border-gray-100 px-4 py-4">
-            <h2 className="font-semibold text-gray-900">Trip Browser</h2>
+            <h2 className="font-semibold text-gray-900">The trip, day by day</h2>
             <button
               onClick={onClose}
               className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
@@ -62,33 +56,50 @@ export function Sidebar({ open, onClose, checkIns, photos, onFlyTo, onSelectClus
             <div className="px-4 py-4">
               <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-gray-400">
                 <MapPin className="h-3.5 w-3.5" />
-                Stops ({checkIns.length})
+                Route ({checkIns.length} stops)
               </div>
 
-              {checkIns.length === 0 ? (
+              {checkIns.length === 0 || !startDate ? (
                 <p className="text-sm text-gray-400">No stops yet.</p>
               ) : (
-                <ol className="relative border-l border-gray-200">
-                  {[...checkIns].reverse().map((c) => (
-                    <li key={c.id} className="mb-5 ml-4">
-                      <div className="absolute -left-1.5 mt-1 h-3 w-3 rounded-full border-2 border-white bg-blue-500" />
-                      <button
-                        onClick={() => { onFlyTo(c.lat, c.lng); onClose() }}
-                        className="group text-left"
-                      >
-                        <p className="text-sm font-medium text-gray-800 group-hover:text-blue-600">
-                          {c.place_name || `${c.lat.toFixed(3)}, ${c.lng.toFixed(3)}`}
-                        </p>
-                        <p className="text-xs text-gray-400">{timeAgo(c.created_at)}</p>
-                      </button>
-                      {c.note && (
-                        <p className="mt-1 whitespace-pre-line text-sm italic leading-snug text-gray-600">
-                          {c.note}
-                        </p>
-                      )}
-                    </li>
+                <div className="flex flex-col gap-5">
+                  {legs.map((leg, li) => (
+                    <section key={li}>
+                      <h3 className="mb-2 flex items-baseline justify-between gap-2">
+                        <span className="text-sm font-semibold text-gray-900">
+                          <span className="mr-1.5">{countryFlag(leg.country)}</span>
+                          {leg.country ?? 'Unknown'}
+                        </span>
+                        <span className="shrink-0 text-xs text-gray-400">
+                          {formatDateRange(leg.stops[0].created_at, leg.stops.at(-1)!.created_at)}
+                        </span>
+                      </h3>
+                      <ol className="relative ml-1 border-l border-gray-200">
+                        {leg.stops.map((c) => (
+                          <li key={c.id} className="mb-3 ml-4 last:mb-0">
+                            <div className="absolute -left-1.5 mt-1 h-3 w-3 rounded-full border-2 border-white bg-blue-500" />
+                            <button
+                              onClick={() => { onFlyTo(c.lat, c.lng); onClose() }}
+                              className="group text-left"
+                            >
+                              <p className="text-sm font-medium text-gray-800 group-hover:text-blue-600">
+                                {c.place_name || `${c.lat.toFixed(3)}, ${c.lng.toFixed(3)}`}
+                              </p>
+                              <p className="text-xs text-gray-400">
+                                Day {tripDay(c.created_at, startDate)} · {formatDay(c.created_at, { weekday: 'short' })}
+                              </p>
+                            </button>
+                            {c.note && (
+                              <p className="mt-1 whitespace-pre-line text-sm italic leading-snug text-gray-600">
+                                {c.note}
+                              </p>
+                            )}
+                          </li>
+                        ))}
+                      </ol>
+                    </section>
                   ))}
-                </ol>
+                </div>
               )}
             </div>
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react'
 import type { GuestbookEntry } from '@/lib/db'
+import { formatDay } from '@/lib/trip'
 
 const QUICK_EMOJIS = ['❤️', '🎉', '😍', '🔥', '👏', '🚂']
 
@@ -11,7 +12,9 @@ function timeAgo(dateStr: string) {
   if (mins < 60) return `${mins}m ago`
   const hrs = Math.floor(mins / 60)
   if (hrs < 24) return `${hrs}h ago`
-  return `${Math.floor(hrs / 24)}d ago`
+  const days = Math.floor(hrs / 24)
+  if (days < 7) return `${days}d ago`
+  return formatDay(dateStr, { year: 'numeric' })
 }
 
 export function Guestbook() {

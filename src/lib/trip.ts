@@ -79,3 +79,48 @@ export function summarizeTrip(checkIns: CheckIn[], photos: Pick<Photo, 'id'>[]):
 export function plural(n: number, one: string, many = `${one}s`) {
   return `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
 }
+
+// Day number within the trip (Day 1 = the first check-in's calendar day).
+export function tripDay(dateStr: string, startDate: string) {
+  const d = new Date(dayKey(dateStr)).getTime()
+  const s = new Date(dayKey(startDate)).getTime()
+  return Math.round((d - s) / 86_400_000) + 1
+}
+
+export interface CountryLeg {
+  country: string | null
+  stops: CheckIn[]
+}
+
+// Consecutive stops in the same country form one leg, so a country visited
+// twice (e.g. back through Austria) shows up as two legs, in trip order.
+export function groupIntoLegs(checkIns: CheckIn[]): CountryLeg[] {
+  const legs: CountryLeg[] = []
+  for (const c of checkIns) {
+    const last = legs.at(-1)
+    if (last && last.country === c.country) last.stops.push(c)
+    else legs.push({ country: c.country, stops: [c] })
+  }
+  return legs
+}
+
+// Mapbox reverse geocoding returns English country names; map the ones an
+// Interrail pass can reach to ISO codes so we can show a flag.
+const COUNTRY_CODES: Record<string, string> = {
+  Albania: 'AL', Austria: 'AT', Belgium: 'BE', 'Bosnia and Herzegovina': 'BA',
+  Bulgaria: 'BG', Croatia: 'HR', Czechia: 'CZ', 'Czech Republic': 'CZ',
+  Denmark: 'DK', Estonia: 'EE', Finland: 'FI', France: 'FR', Germany: 'DE',
+  Greece: 'GR', Hungary: 'HU', Ireland: 'IE', Italy: 'IT', Kosovo: 'XK',
+  Latvia: 'LV', Liechtenstein: 'LI', Lithuania: 'LT', Luxembourg: 'LU',
+  Montenegro: 'ME', Netherlands: 'NL', 'North Macedonia': 'MK', Norway: 'NO',
+  Poland: 'PL', Portugal: 'PT', Romania: 'RO', Serbia: 'RS', Slovakia: 'SK',
+  Slovenia: 'SI', Spain: 'ES', Sweden: 'SE', Switzerland: 'CH', Turkey: 'TR',
+  Türkiye: 'TR', 'United Kingdom': 'GB', Monaco: 'MC', 'San Marino': 'SM',
+  'Vatican City': 'VA', Andorra: 'AD', Moldova: 'MD', Ukraine: 'UA',
+}
+
+export function countryFlag(country: string | null) {
+  const code = country ? COUNTRY_CODES[country] : undefined
+  if (!code || code === 'XK') return '🌍'
+  return String.fromCodePoint(0x1f1e6 + code.charCodeAt(0) - 65, 0x1f1e6 + code.charCodeAt(1) - 65)
+}
