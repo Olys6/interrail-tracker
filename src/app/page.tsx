@@ -4,7 +4,10 @@ import type { CheckIn, Photo } from '@/lib/db'
 import { StatsBanner } from '@/components/map/StatsBanner'
 import { summarizeTrip, TRIP_COMPLETE } from '@/lib/trip'
 
-export const dynamic = 'force-dynamic'
+// Static: rendered at build time and served from the cache, so visitors
+// never wake the database. Admin/MCP edits call revalidateTag(), which
+// re-renders the page in the background.
+export const revalidate = false
 
 const TripView = dynamicImport(
   () => import('@/components/map/TripView').then((m) => m.TripView),
@@ -12,24 +15,11 @@ const TripView = dynamicImport(
 )
 
 export default async function HomePage() {
-  let checkIns: CheckIn[]
-  let photos: Photo[]
-  try {
-    ;[checkIns, photos] = await Promise.all([getCheckIns(), getPhotos()])
-  } catch {
-    return (
-      <main className="flex h-screen w-full items-center justify-center bg-gray-50 px-4">
-        <div className="max-w-sm text-center">
-          <p className="text-4xl">🚂💤</p>
-          <h1 className="mt-3 text-lg font-bold text-gray-900">Trip map is taking a nap</h1>
-          <p className="mt-2 text-sm text-gray-500">
-            We couldn&apos;t reach the database just now — this is usually temporary. Try
-            refreshing in a few minutes.
-          </p>
-        </div>
-      </main>
-    )
-  }
+  // No try/catch on purpose: if the database is unreachable, failing here
+  // makes a build fail (the previous deployment stays live) and makes a
+  // background re-render keep serving the last good page — instead of
+  // caching an error page as the static homepage.
+  const [checkIns, photos]: [CheckIn[], Photo[]] = await Promise.all([getCheckIns(), getPhotos()])
 
   const summary = summarizeTrip(checkIns, photos)
 

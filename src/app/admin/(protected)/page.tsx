@@ -47,6 +47,12 @@ export default async function AdminPage() {
             >
               Public map
             </a>
+            <a
+              href="/api/admin/export"
+              className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100"
+            >
+              Download backup
+            </a>
             <LogoutButton />
           </div>
         </div>

@@ -46,18 +46,17 @@ export interface Photo {
   created_at: string
 }
 
-// Cached reads for the hot paths (public map polling, OG image crawlers).
-// Short revalidate window so concurrent visitors share one DB round trip
-// instead of each triggering a fresh Neon compute wake-up; mutations call
-// revalidateTag(...) to invalidate immediately.
+// Cached reads for the public page and OG image. With the trip over the
+// data only changes when it's edited, so entries never expire on a timer:
+// every mutation calls revalidateTag(...) to refresh them.
 export const getCheckIns = unstable_cache(
   async () => (await sql`SELECT * FROM check_ins ORDER BY created_at ASC`) as CheckIn[],
   ['check-ins'],
-  { tags: ['check-ins'], revalidate: 30 }
+  { tags: ['check-ins'], revalidate: false }
 )
 
 export const getPhotos = unstable_cache(
   async () => (await sql`SELECT * FROM photos ORDER BY created_at DESC`) as Photo[],
   ['photos'],
-  { tags: ['photos'], revalidate: 30 }
+  { tags: ['photos'], revalidate: false }
 )

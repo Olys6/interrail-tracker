@@ -105,7 +105,7 @@ export function Sidebar({ open, highlights, onOpenHighlights, onClose, checkIns,
                           {leg.country ?? 'Unknown'}
                         </span>
                         <span className="shrink-0 text-xs text-gray-400">
-                          {formatDateRange(leg.stops[0].created_at, leg.stops.at(-1)!.created_at)}
+                          {formatDateRange(leg.stops[0].created_at, leg.stops.at(-1)!.created_at, false)}
                         </span>
                       </h3>
                       <ol className="relative ml-1 border-l border-gray-200">

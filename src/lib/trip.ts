@@ -23,10 +23,10 @@ export function dayKey(dateStr: string) {
   return new Date(dateStr).toLocaleDateString('en-CA', { timeZone: TZ })
 }
 
-export function formatDateRange(start: string, end: string) {
+export function formatDateRange(start: string, end: string, withYear = true) {
   const sameYear = dayKey(start).slice(0, 4) === dayKey(end).slice(0, 4)
   const from = formatDay(start, sameYear ? {} : { year: 'numeric' })
-  const to = formatDay(end, { year: 'numeric' })
+  const to = formatDay(end, withYear || !sameYear ? { year: 'numeric' } : {})
   return dayKey(start) === dayKey(end) ? to : `${from} – ${to}`
 }
 

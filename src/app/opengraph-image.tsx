@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og'
 import { getCheckIns, getPhotos } from '@/lib/db'
 import { summarizeTrip, plural, TRIP_COMPLETE } from '@/lib/trip'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = false
 export const runtime = 'nodejs'
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
