@@ -2,6 +2,11 @@ import { ImageResponse } from 'next/og'
 import { getCheckIns, getPhotos } from '@/lib/db'
 import { summarizeTrip, plural, TRIP_COMPLETE } from '@/lib/trip'
 
+// force-static: the Neon driver sends its queries as `cache: 'no-store'`
+// fetches, which would otherwise make Next.js bail out of static rendering
+// (failing the build). Under force-static those fetches still skip the
+// fetch cache, so reads are always fresh when the page re-renders.
+export const dynamic = 'force-static'
 export const revalidate = false
 export const runtime = 'nodejs'
 export const size = { width: 1200, height: 630 }

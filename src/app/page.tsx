@@ -7,6 +7,11 @@ import { summarizeTrip, TRIP_COMPLETE } from '@/lib/trip'
 // Static: rendered at build time and served from the cache, so visitors
 // never wake the database. Admin/MCP edits call revalidateTag(), which
 // re-renders the page in the background.
+// force-static: the Neon driver sends its queries as `cache: 'no-store'`
+// fetches, which would otherwise make Next.js bail out of static rendering
+// (failing the build). Under force-static those fetches still skip the
+// fetch cache, so reads are always fresh when the page re-renders.
+export const dynamic = 'force-static'
 export const revalidate = false
 
 const TripView = dynamicImport(
