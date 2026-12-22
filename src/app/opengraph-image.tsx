@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og'
-import { getTripStats } from '@/lib/db'
+import { getCheckIns, getPhotos } from '@/lib/db'
+import { summarizeTrip, plural, TRIP_COMPLETE } from '@/lib/trip'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -8,24 +9,31 @@ export const contentType = 'image/png'
 export const alt = "Oliver's Interrail Trip"
 
 export default async function Image() {
-  let city = 'Trip starting soon'
-  let stops = 0
-  let photos = 0
+  let eyebrow = TRIP_COMPLETE ? 'Interrail · Trip complete' : 'Live Trip Tracker'
+  let headline = 'Somewhere in Europe'
+  let stats: string[] = []
 
   try {
-    const stats = await getTripStats()
+    const [checkIns, photos] = await Promise.all([getCheckIns(), getPhotos()])
+    const summary = summarizeTrip(checkIns, photos)
+    const first = checkIns[0]?.place_name
+    const last = checkIns.at(-1)?.place_name
 
-    if (stats.latestPlaceName) {
-      city = stats.latestPlaceName
-    } else if (stats.hasCheckIns) {
-      city = 'Somewhere in Europe'
+    if (TRIP_COMPLETE) {
+      if (summary.dateRange) eyebrow = `Interrail · ${summary.dateRange}`
+      if (first && last && first !== last) headline = `${first} → ${last}`
+      stats = [
+        `${summary.distanceKm.toLocaleString('en-GB')} km`,
+        ...(summary.countries.length ? [plural(summary.countries.length, 'country', 'countries')] : []),
+        plural(summary.days, 'day'),
+        plural(summary.photos, 'photo'),
+      ]
+    } else {
+      headline = last ? `Currently in ${last}` : 'Trip starting soon'
+      stats = [plural(summary.stops, 'stop'), plural(summary.photos, 'photo')]
     }
-
-    stops = stats.stops
-    photos = stats.photos
   } catch {
     // Render a sensible default if the DB query fails
-    city = 'Somewhere in Europe'
   }
 
   return new ImageResponse(
@@ -86,7 +94,7 @@ export default async function Image() {
               fontWeight: 600,
             }}
           >
-            Live Trip Tracker
+            {eyebrow}
           </span>
         </div>
 
@@ -115,35 +123,32 @@ export default async function Image() {
           }}
         >
           <span style={{ marginRight: '12px' }}>📍</span>
-          <span>Currently in {city}</span>
+          <span>{headline}</span>
         </div>
 
         {/* Stats pill */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            background: 'rgba(255,255,255,0.12)',
-            borderRadius: '48px',
-            padding: '14px 32px',
-          }}
-        >
-          <span style={{ fontSize: '32px', color: 'rgba(255,255,255,0.85)', fontWeight: 500 }}>
-            {stops} {stops === 1 ? 'stop' : 'stops'}
-          </span>
-          <span
+        {stats.length > 0 && (
+          <div
             style={{
-              fontSize: '32px',
-              color: 'rgba(255,255,255,0.4)',
-              margin: '0 20px',
+              display: 'flex',
+              alignItems: 'center',
+              background: 'rgba(255,255,255,0.12)',
+              borderRadius: '48px',
+              padding: '14px 32px',
             }}
           >
-            ·
-          </span>
-          <span style={{ fontSize: '32px', color: 'rgba(255,255,255,0.85)', fontWeight: 500 }}>
-            {photos} {photos === 1 ? 'photo' : 'photos'}
-          </span>
-        </div>
+            {stats.map((stat, i) => (
+              <div key={stat} style={{ display: 'flex', alignItems: 'center' }}>
+                {i > 0 && (
+                  <span style={{ fontSize: '32px', color: 'rgba(255,255,255,0.4)', margin: '0 20px' }}>·</span>
+                )}
+                <span style={{ fontSize: '32px', color: 'rgba(255,255,255,0.85)', fontWeight: 500 }}>
+                  {stat}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* URL watermark */}
         <div

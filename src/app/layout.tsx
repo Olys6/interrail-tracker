@@ -10,7 +10,7 @@ const geistSans = localFont({
 
 export const metadata: Metadata = {
   title: "Oliver's Interrail Trip",
-  description: 'Follow along on the adventure',
+  description: 'A summer of trains across Europe: the route, the stops and the photos.',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

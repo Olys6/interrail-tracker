@@ -59,21 +59,3 @@ export const getPhotos = unstable_cache(
   ['photos'],
   { tags: ['photos'], revalidate: 30 }
 )
-
-export const getTripStats = unstable_cache(
-  async () => {
-    const [latestCheckIn, stopCount, photoCount] = await Promise.all([
-      sql`SELECT place_name FROM check_ins ORDER BY created_at DESC LIMIT 1`,
-      sql`SELECT COUNT(*)::int AS count FROM check_ins`,
-      sql`SELECT COUNT(*)::int AS count FROM photos`,
-    ])
-    return {
-      latestPlaceName: (latestCheckIn[0]?.place_name as string | null | undefined) ?? null,
-      hasCheckIns: latestCheckIn.length > 0,
-      stops: (stopCount[0]?.count as number) ?? 0,
-      photos: (photoCount[0]?.count as number) ?? 0,
-    }
-  },
-  ['trip-stats'],
-  { tags: ['check-ins', 'photos'], revalidate: 60 }
-)

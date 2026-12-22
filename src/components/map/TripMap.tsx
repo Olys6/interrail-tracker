@@ -4,7 +4,8 @@ import { useMemo, useEffect, useRef } from 'react'
 import Map, { NavigationControl, type MapRef } from 'react-map-gl/mapbox'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { RouteLayer } from './RouteLayer'
-import { CurrentLocationMarker } from './CurrentLocationMarker'
+import { CurrentLocationMarker, StartFinishMarkers } from './CurrentLocationMarker'
+import { TRIP_COMPLETE } from '@/lib/trip'
 import { PhotoClusterMarkers } from './PhotoClusterMarkers'
 import { PhotoGalleryModal } from './PhotoGalleryModal'
 import { clusterPhotos, type PhotoCluster } from '@/lib/geo'
@@ -52,7 +53,11 @@ export function TripMap({ checkIns, photos, flyToTarget, selectedCluster, onSele
     >
       <NavigationControl position="top-right" />
       <RouteLayer checkIns={checkIns} />
-      <CurrentLocationMarker checkIn={checkIns.at(-1)} />
+      {TRIP_COMPLETE ? (
+        <StartFinishMarkers start={checkIns[0]} finish={checkIns.at(-1)} />
+      ) : (
+        <CurrentLocationMarker checkIn={checkIns.at(-1)} />
+      )}
       <PhotoClusterMarkers clusters={clusters} onSelect={onSelectCluster} />
       {selectedCluster && (
         <PhotoGalleryModal cluster={selectedCluster} onClose={() => onSelectCluster(null)} />

@@ -6,6 +6,7 @@ import { TripMap } from './TripMap'
 import { Sidebar } from './Sidebar'
 import type { CheckIn, Photo } from '@/lib/db'
 import type { PhotoCluster } from '@/lib/geo'
+import { TRIP_COMPLETE } from '@/lib/trip'
 
 interface Props {
   initialCheckIns: CheckIn[]
@@ -31,6 +32,8 @@ export function TripView({ initialCheckIns, photos }: Props) {
   // background tabs polling every minute kept the Neon compute endpoint
   // permanently awake and burned through the free-tier compute quota.
   useEffect(() => {
+    // Nothing changes once the trip is over, so don't poll at all.
+    if (TRIP_COMPLETE) return
     let interval: ReturnType<typeof setInterval> | null = null
 
     const startPolling = () => {
