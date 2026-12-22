@@ -31,7 +31,7 @@ export function PhotoGalleryModal({ cluster, onClose }: Props) {
         <div className="relative z-10 w-full max-w-lg rounded-t-2xl bg-white p-4 shadow-2xl sm:rounded-2xl">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-gray-800">
-              {cluster.photos.length} photo{cluster.photos.length !== 1 ? 's' : ''} from this area
+              {cluster.title ?? `${cluster.photos.length} photo${cluster.photos.length !== 1 ? 's' : ''} from this area`}
             </h2>
             <button
               onClick={onClose}

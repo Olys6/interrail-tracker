@@ -77,7 +77,7 @@ const TOOLS = [
   },
   {
     name: 'update_photo',
-    description: "Fix a photo's location and/or caption — use this to relocate photos that ended up at the wrong coordinates (e.g. (0, 0) from bad EXIF data). Find the ID with list_photos. Only the fields you pass are changed.",
+    description: "Fix a photo's location and/or caption, or mark it as a trip highlight — use this to relocate photos that ended up at the wrong coordinates (e.g. (0, 0) from bad EXIF data). Find the ID with list_photos. Only the fields you pass are changed.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -85,6 +85,7 @@ const TOOLS = [
         lat: { type: 'number', description: 'New latitude' },
         lng: { type: 'number', description: 'New longitude' },
         caption: { type: 'string', description: 'New caption (empty string clears it)' },
+        featured: { type: 'boolean', description: 'Show this photo in the trip highlights' },
       },
       required: ['id'],
     },
@@ -225,8 +226,8 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<st
     case 'list_photos': {
       const rows = await sql`SELECT * FROM photos ORDER BY created_at DESC`
       if (rows.length === 0) return 'No photos yet.'
-      return (rows as { id: number; caption: string | null; lat: number; lng: number; blob_url: string; created_at: string }[])
-        .map((r) => `[ID ${r.id}] ${r.caption ?? '(no caption)'} at (${r.lat}, ${r.lng}) — ${new Date(r.created_at).toLocaleString()}\n  ${r.blob_url}`)
+      return (rows as { id: number; caption: string | null; lat: number; lng: number; blob_url: string; featured?: boolean; created_at: string }[])
+        .map((r) => `[ID ${r.id}]${r.featured ? ' ★' : ''} ${r.caption ?? '(no caption)'} at (${r.lat}, ${r.lng}) — ${new Date(r.created_at).toLocaleString()}\n  ${r.blob_url}`)
         .join('\n\n')
     }
 
@@ -236,6 +237,7 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<st
         lat: number
         lng: number
         caption: string | null
+        featured?: boolean
       }[]
       if (rows.length === 0) return `No photo found with ID ${id}.`
       const existing = rows[0]
@@ -250,8 +252,13 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<st
       }
       const { lat, lng } = coords
       await sql`UPDATE photos SET lat = ${lat}, lng = ${lng}, caption = ${caption} WHERE id = ${id}`
+      if (typeof args.featured === 'boolean') {
+        await sql`UPDATE photos SET featured = ${args.featured} WHERE id = ${id}`
+      }
       revalidateTag('photos')
-      return `✓ Updated photo #${id}: (${lat.toFixed(4)}, ${lng.toFixed(4)})${caption ? `\n  ${caption}` : ''}`
+      const featuredNote =
+        typeof args.featured === 'boolean' ? (args.featured ? '\n  ★ highlight' : '\n  removed from highlights') : ''
+      return `✓ Updated photo #${id}: (${lat.toFixed(4)}, ${lng.toFixed(4)})${caption ? `\n  ${caption}` : ''}${featuredNote}`
     }
 
     case 'delete_photo': {

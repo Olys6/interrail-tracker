@@ -41,6 +41,8 @@ export interface Photo {
   lat: number
   lng: number
   caption: string | null
+  // Undefined until the `featured` column migration has been run.
+  featured?: boolean
   created_at: string
 }
 

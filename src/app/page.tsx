@@ -35,21 +35,30 @@ export default async function HomePage() {
 
   return (
     <main className="relative">
-      <TripView initialCheckIns={checkIns} photos={photos} />
-      <div className="absolute left-3 top-3 z-10 max-w-[70vw] rounded-xl bg-white/90 px-3 py-2 shadow-lg backdrop-blur-sm sm:left-4 sm:top-4 sm:max-w-none sm:px-4 sm:py-3">
-        <h1 className="text-sm font-bold text-gray-900">Oliver&apos;s Interrail Trip</h1>
-        {summary.dateRange && (
-          <p className="mt-0.5 text-xs text-gray-500">
-            {summary.dateRange}
-            {TRIP_COMPLETE && <span className="ml-1.5 rounded-full bg-green-100 px-1.5 py-0.5 font-medium text-green-700">Completed</span>}
-          </p>
-        )}
-        {checkIns.length > 0 ? (
-          <StatsBanner summary={summary} />
-        ) : (
-          <p className="mt-0.5 text-xs text-gray-500">Trip hasn&apos;t started yet</p>
-        )}
-      </div>
+      <TripView
+        initialCheckIns={checkIns}
+        photos={photos}
+        header={
+          <>
+            <h1 className="text-sm font-bold text-gray-900">Oliver&apos;s Interrail Trip</h1>
+            {summary.dateRange && (
+              <p className="mt-0.5 text-xs text-gray-500">
+                {summary.dateRange}
+                {TRIP_COMPLETE && (
+                  <span className="ml-1.5 rounded-full bg-green-100 px-1.5 py-0.5 font-medium text-green-700">
+                    Completed
+                  </span>
+                )}
+              </p>
+            )}
+            {checkIns.length > 0 ? (
+              <StatsBanner summary={summary} />
+            ) : (
+              <p className="mt-0.5 text-xs text-gray-500">Trip hasn&apos;t started yet</p>
+            )}
+          </>
+        }
+      />
     </main>
   )
 }

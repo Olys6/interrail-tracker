@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import Image from 'next/image'
-import { X, MapPin, Camera } from 'lucide-react'
+import { X, MapPin, Camera, Sparkles } from 'lucide-react'
 import { clusterPhotos, type PhotoCluster } from '@/lib/geo'
 import type { CheckIn, Photo } from '@/lib/db'
 import { Guestbook } from './Guestbook'
@@ -10,6 +10,8 @@ import { groupIntoLegs, countryFlag, formatDay, formatDateRange, tripDay } from 
 
 interface Props {
   open: boolean
+  highlights: Photo[]
+  onOpenHighlights: () => void
   onClose: () => void
   checkIns: CheckIn[]
   photos: Photo[]
@@ -17,7 +19,7 @@ interface Props {
   onSelectCluster: (cluster: PhotoCluster) => void
 }
 
-export function Sidebar({ open, onClose, checkIns, photos, onFlyTo, onSelectCluster }: Props) {
+export function Sidebar({ open, highlights, onOpenHighlights, onClose, checkIns, photos, onFlyTo, onSelectCluster }: Props) {
   const clusters = useMemo(() => clusterPhotos(photos), [photos])
   const legs = useMemo(() => groupIntoLegs(checkIns), [checkIns])
   const startDate = checkIns[0]?.created_at
@@ -52,6 +54,38 @@ export function Sidebar({ open, onClose, checkIns, photos, onFlyTo, onSelectClus
           </div>
 
           <div className="flex-1 overflow-y-auto">
+            {/* Highlights */}
+            {highlights.length > 0 && (
+              <>
+                <div className="px-4 py-4">
+                  <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-gray-400">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Highlights ({highlights.length})
+                  </div>
+                  <button onClick={onOpenHighlights} className="grid w-full grid-cols-3 gap-1.5">
+                    {highlights.slice(0, 6).map((photo, i) => (
+                      // Same iOS Safari containing-block workaround as the photo tiles below.
+                      <span key={photo.id} className="relative block h-0 w-full overflow-hidden rounded-lg bg-gray-100 pt-[100%]">
+                        <Image
+                          src={photo.blob_url}
+                          alt={photo.caption || 'Trip highlight'}
+                          fill
+                          sizes="(max-width: 640px) 30vw, 90px"
+                          className="object-cover"
+                        />
+                        {i === 5 && highlights.length > 6 && (
+                          <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-xs font-semibold text-white">
+                            +{highlights.length - 6}
+                          </span>
+                        )}
+                      </span>
+                    ))}
+                  </button>
+                </div>
+                <div className="border-t border-gray-100" />
+              </>
+            )}
+
             {/* Stops */}
             <div className="px-4 py-4">
               <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-gray-400">

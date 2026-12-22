@@ -35,6 +35,8 @@ export interface PhotoCluster {
   lat: number
   lng: number
   photos: Photo[]
+  // Optional heading for the gallery (defaults to "N photos from this area").
+  title?: string
 }
 
 const CLUSTER_RADIUS_KM = 0.5

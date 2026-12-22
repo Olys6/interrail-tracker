@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo } from 'react'
-import { List, X, Play } from 'lucide-react'
+import { useState, useEffect, useCallback, useMemo, type ReactNode } from 'react'
+import { List, X, Play, Sparkles } from 'lucide-react'
 import { TripMap, type FlyTarget } from './TripMap'
 import { Sidebar } from './Sidebar'
 import { ReplayControls } from './ReplayControls'
@@ -14,9 +14,11 @@ const REPLAY_PHOTO_RADIUS_KM = 15
 interface Props {
   initialCheckIns: CheckIn[]
   photos: Photo[]
+  // Server-rendered title + stats, shown in the top-left card.
+  header: ReactNode
 }
 
-export function TripView({ initialCheckIns, photos }: Props) {
+export function TripView({ initialCheckIns, photos, header }: Props) {
   const [checkIns, setCheckIns] = useState(initialCheckIns)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [flyToTarget, setFlyToTarget] = useState<FlyTarget | null>(null)
@@ -73,6 +75,18 @@ export function TripView({ initialCheckIns, photos }: Props) {
   const handleFlyTo = useCallback((lat: number, lng: number) => {
     setFlyToTarget({ lat, lng })
   }, [])
+
+  const highlights = useMemo(() => photos.filter((p) => p.featured), [photos])
+  const openHighlights = useCallback(() => {
+    if (highlights.length === 0) return
+    setSidebarOpen(false)
+    setSelectedCluster({
+      lat: highlights[0].lat,
+      lng: highlights[0].lng,
+      photos: highlights,
+      title: `Trip highlights (${highlights.length})`,
+    })
+  }, [highlights])
 
   const replayStop = replayIndex !== null ? checkIns[replayIndex] : undefined
 
@@ -171,8 +185,23 @@ export function TripView({ initialCheckIns, photos }: Props) {
         )
       )}
 
+      <div className="absolute left-3 top-3 z-10 max-w-[70vw] rounded-xl bg-white/90 px-3 py-2 shadow-lg backdrop-blur-sm sm:left-4 sm:top-4 sm:max-w-none sm:px-4 sm:py-3">
+        {header}
+        {highlights.length > 0 && (
+          <button
+            onClick={openHighlights}
+            className="mt-2 flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-200"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            See the highlights
+          </button>
+        )}
+      </div>
+
       <Sidebar
         open={sidebarOpen}
+        highlights={highlights}
+        onOpenHighlights={openHighlights}
         onClose={() => setSidebarOpen(false)}
         checkIns={checkIns}
         photos={photos}

@@ -34,6 +34,9 @@ async function migrate() {
   await sql`ALTER TABLE check_ins ADD COLUMN IF NOT EXISTS note TEXT`
   await sql`ALTER TABLE check_ins ADD COLUMN IF NOT EXISTS country TEXT`
 
+  // Highlights: photos picked to show first on the finished-trip page
+  await sql`ALTER TABLE photos ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT false`
+
   // Guestbook: messages + emoji reactions from followers, optionally tied to a stop
   await sql`
     CREATE TABLE IF NOT EXISTS guestbook (
