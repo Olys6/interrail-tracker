@@ -95,7 +95,7 @@ export function TripView({ initialCheckIns, photos, header }: Props) {
     if (!replayStop) return []
     return photos
       .filter((p) => haversineKm(p.lat, p.lng, replayStop.lat, replayStop.lng) < REPLAY_PHOTO_RADIUS_KM)
-      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
   }, [replayStop, photos])
 
   const startReplay = useCallback(() => {
