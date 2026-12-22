@@ -1,12 +1,15 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { List, X } from 'lucide-react'
-import { TripMap } from './TripMap'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import { List, X, Play } from 'lucide-react'
+import { TripMap, type FlyTarget } from './TripMap'
 import { Sidebar } from './Sidebar'
+import { ReplayControls } from './ReplayControls'
 import type { CheckIn, Photo } from '@/lib/db'
-import type { PhotoCluster } from '@/lib/geo'
+import { haversineKm, type PhotoCluster } from '@/lib/geo'
 import { TRIP_COMPLETE } from '@/lib/trip'
+
+const REPLAY_PHOTO_RADIUS_KM = 15
 
 interface Props {
   initialCheckIns: CheckIn[]
@@ -16,8 +19,12 @@ interface Props {
 export function TripView({ initialCheckIns, photos }: Props) {
   const [checkIns, setCheckIns] = useState(initialCheckIns)
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [flyToTarget, setFlyToTarget] = useState<{ lat: number; lng: number } | null>(null)
+  const [flyToTarget, setFlyToTarget] = useState<FlyTarget | null>(null)
   const [selectedCluster, setSelectedCluster] = useState<PhotoCluster | null>(null)
+  // Replay: index of the stop being shown, or null when not replaying.
+  const [replayIndex, setReplayIndex] = useState<number | null>(null)
+  const [replayPlaying, setReplayPlaying] = useState(false)
+  const [fitAllKey, setFitAllKey] = useState(0)
 
   const fetchCheckIns = useCallback(async () => {
     try {
@@ -67,15 +74,102 @@ export function TripView({ initialCheckIns, photos }: Props) {
     setFlyToTarget({ lat, lng })
   }, [])
 
+  const replayStop = replayIndex !== null ? checkIns[replayIndex] : undefined
+
+  // Photos taken near the current replay stop.
+  const replayPhotos = useMemo(() => {
+    if (!replayStop) return []
+    return photos
+      .filter((p) => haversineKm(p.lat, p.lng, replayStop.lat, replayStop.lng) < REPLAY_PHOTO_RADIUS_KM)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+  }, [replayStop, photos])
+
+  const startReplay = useCallback(() => {
+    if (checkIns.length === 0) return
+    setSidebarOpen(false)
+    setSelectedCluster(null)
+    setReplayIndex(0)
+    setReplayPlaying(true)
+  }, [checkIns.length])
+
+  const stopReplay = useCallback(() => {
+    setReplayIndex(null)
+    setReplayPlaying(false)
+    setFitAllKey((k) => k + 1)
+  }, [])
+
+  // Fly to each stop as the replay moves along.
+  useEffect(() => {
+    if (!replayStop) return
+    setFlyToTarget({ lat: replayStop.lat, lng: replayStop.lng, zoom: 7, duration: 1800 })
+  }, [replayStop])
+
+  // Auto-advance while playing; linger longer on stops with a note or photos.
+  useEffect(() => {
+    if (replayIndex === null || !replayPlaying || selectedCluster) return
+    const isLast = replayIndex >= checkIns.length - 1
+    const stop = checkIns[replayIndex]
+    const delay = 2600 + (stop?.note ? 2000 : 0) + (replayPhotos.length ? 1200 : 0)
+    const timer = setTimeout(() => {
+      if (isLast) {
+        setReplayPlaying(false)
+        setFitAllKey((k) => k + 1)
+      } else {
+        setReplayIndex(replayIndex + 1)
+      }
+    }, delay)
+    return () => clearTimeout(timer)
+  }, [replayIndex, replayPlaying, selectedCluster, checkIns, replayPhotos.length])
+
+  const togglePlay = useCallback(() => {
+    if (replayIndex !== null && replayIndex >= checkIns.length - 1 && !replayPlaying) {
+      // Finished: play again from the start.
+      setReplayIndex(0)
+      setReplayPlaying(true)
+      return
+    }
+    setReplayPlaying((p) => !p)
+  }, [replayIndex, replayPlaying, checkIns.length])
+
   return (
     <div className="relative h-screen w-full overflow-hidden">
       <TripMap
         checkIns={checkIns}
         photos={photos}
         flyToTarget={flyToTarget}
+        fitAllKey={fitAllKey}
+        replayIndex={replayIndex}
         selectedCluster={selectedCluster}
         onSelectCluster={setSelectedCluster}
       />
+
+      {replayStop && replayIndex !== null ? (
+        <ReplayControls
+          stop={replayStop}
+          index={replayIndex}
+          total={checkIns.length}
+          startDate={checkIns[0].created_at}
+          photos={replayPhotos}
+          playing={replayPlaying}
+          onTogglePlay={togglePlay}
+          onPrev={() => setReplayIndex(Math.max(0, replayIndex - 1))}
+          onNext={() => setReplayIndex(Math.min(checkIns.length - 1, replayIndex + 1))}
+          onClose={stopReplay}
+          onOpenPhotos={() =>
+            setSelectedCluster({ lat: replayStop.lat, lng: replayStop.lng, photos: replayPhotos })
+          }
+        />
+      ) : (
+        checkIns.length > 1 && (
+          <button
+            onClick={startReplay}
+            className="absolute bottom-6 left-4 z-20 flex items-center gap-2 rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white shadow-lg transition-colors hover:bg-blue-600 sm:left-4"
+          >
+            <Play className="h-4 w-4" />
+            <span>Replay<span className="hidden sm:inline"> the trip</span></span>
+          </button>
+        )
+      )}
 
       <Sidebar
         open={sidebarOpen}
@@ -87,7 +181,7 @@ export function TripView({ initialCheckIns, photos }: Props) {
       />
 
       {/* Browse toggle — bottom-centre on mobile, right-middle on desktop */}
-      <button
+      {replayIndex === null && <button
         onClick={() => setSidebarOpen((o) => !o)}
         aria-label={sidebarOpen ? 'Close browser' : 'Open browser'}
         className={`
@@ -103,7 +197,7 @@ export function TripView({ initialCheckIns, photos }: Props) {
       >
         {sidebarOpen ? <X className="h-4 w-4" /> : <List className="h-4 w-4" />}
         <span>{sidebarOpen ? 'Close' : 'Browse'}</span>
-      </button>
+      </button>}
     </div>
   )
 }

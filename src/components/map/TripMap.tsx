@@ -11,10 +11,21 @@ import { PhotoGalleryModal } from './PhotoGalleryModal'
 import { clusterPhotos, type PhotoCluster } from '@/lib/geo'
 import type { CheckIn, Photo } from '@/lib/db'
 
+export interface FlyTarget {
+  lat: number
+  lng: number
+  zoom?: number
+  duration?: number
+}
+
 interface Props {
   checkIns: CheckIn[]
   photos: Photo[]
-  flyToTarget: { lat: number; lng: number } | null
+  flyToTarget: FlyTarget | null
+  // Bumped to frame the whole route (e.g. when a replay ends).
+  fitAllKey: number
+  // Index of the stop a replay is showing, or null when not replaying.
+  replayIndex: number | null
   selectedCluster: PhotoCluster | null
   onSelectCluster: (cluster: PhotoCluster | null) => void
 }
@@ -30,7 +41,12 @@ function getInitialView(checkIns: CheckIn[]) {
   return { longitude: centerLng, latitude: centerLat, zoom }
 }
 
-export function TripMap({ checkIns, photos, flyToTarget, selectedCluster, onSelectCluster }: Props) {
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+export function TripMap({
+  checkIns, photos, flyToTarget, fitAllKey, replayIndex, selectedCluster, onSelectCluster,
+}: Props) {
   const mapRef = useRef<MapRef>(null)
   const clusters = useMemo(() => clusterPhotos(photos), [photos])
 
@@ -38,10 +54,22 @@ export function TripMap({ checkIns, photos, flyToTarget, selectedCluster, onSele
     if (!flyToTarget || !mapRef.current) return
     mapRef.current.flyTo({
       center: [flyToTarget.lng, flyToTarget.lat],
-      zoom: 13,
-      duration: 1200,
+      zoom: flyToTarget.zoom ?? 13,
+      duration: prefersReducedMotion() ? 0 : flyToTarget.duration ?? 1200,
     })
   }, [flyToTarget])
+
+  useEffect(() => {
+    if (fitAllKey === 0 || !mapRef.current || checkIns.length === 0) return
+    const lats = checkIns.map((c) => c.lat)
+    const lngs = checkIns.map((c) => c.lng)
+    mapRef.current.fitBounds(
+      [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
+      { padding: 60, duration: prefersReducedMotion() ? 0 : 1500 }
+    )
+  }, [fitAllKey, checkIns])
+
+  const replaying = replayIndex !== null
 
   return (
     <Map
@@ -52,8 +80,10 @@ export function TripMap({ checkIns, photos, flyToTarget, selectedCluster, onSele
       style={{ width: '100%', height: '100vh' }}
     >
       <NavigationControl position="top-right" />
-      <RouteLayer checkIns={checkIns} />
-      {TRIP_COMPLETE ? (
+      <RouteLayer checkIns={checkIns} progress={replayIndex} />
+      {replaying ? (
+        <CurrentLocationMarker checkIn={checkIns[replayIndex]} />
+      ) : TRIP_COMPLETE ? (
         <StartFinishMarkers start={checkIns[0]} finish={checkIns.at(-1)} />
       ) : (
         <CurrentLocationMarker checkIn={checkIns.at(-1)} />
