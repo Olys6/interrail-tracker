@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up the Interrail trip (photos + data)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/interrail-backup
+Nice=10
+IOSchedulingClass=idle
